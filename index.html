@@ -142,9 +142,19 @@ body {
 
 .rule-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 58px minmax(0, 1fr) auto;
+  grid-template-columns: 36px minmax(0, 1fr) 72px minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.35rem;
+}
+
+.rule-row .form-control,
+.rule-row .form-select {
+  min-width: 0;
+}
+
+.rule-row .form-select {
+  font-size: 1.1rem;
+  text-align-last: center;
 }
 
 .glyphicon-move {
@@ -212,6 +222,11 @@ body {
   transform: scale(0.92);
 }
 
+.reset-button {
+  background-color: #fff;
+  color: #1f2937;
+}
+
 #commandList {
   max-height: 420px;
   overflow-y: auto;
@@ -230,7 +245,7 @@ body {
   }
 
   .rule-row {
-    grid-template-columns: 36px minmax(0, 1fr) 52px minmax(0, 1fr);
+    grid-template-columns: 36px minmax(0, 1fr) 72px minmax(0, 1fr);
   }
 
   .rule-actions {
@@ -277,7 +292,7 @@ body {
     <div class="my-2 mb-3 card shadow">
       <div class="d-flex justify-content-center pb-2 card-body">
       
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="blue" class="bi bi-arrow-counterclockwise shadow rounded-circle mx-2" viewBox="-4 -5 24 24" onclick="reset_page()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-arrow-counterclockwise reset-button shadow rounded-circle mx-2" viewBox="-4 -5 24 24" onclick="reset_page()">
 
       <path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"/>
       <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466z"/>
@@ -348,8 +363,6 @@ body {
                   </select>
                   <input type="text" class="form-control command-belong" oninput="validate_input(this)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Replacement text">
                   <div class="rule-actions">
-                    <button type="button" class="rule-action" onclick="move_rule(this, -1)" aria-label="Move rule up" title="Move up">↑</button>
-                    <button type="button" class="rule-action" onclick="move_rule(this, 1)" aria-label="Move rule down" title="Move down">↓</button>
                     <button type="button" class="rule-action delete-rule" onclick="delete_rule(this)" aria-label="Delete rule" title="Delete">×</button>
                   </div>
                 </div>
@@ -454,29 +467,6 @@ function validate_input(inp){
   if (inp.value.slice(-1) == "."){
     inp.value = inp.value.slice(0, -1)
   }
-}
-
-function move_rule(button, direction){
-  const rule = button.closest(".command");
-  if (!rule)
-    return;
-
-  const rules = Array.from(command_list.querySelectorAll(".command"));
-  const index = rules.indexOf(rule);
-  const siblingIndex = index + direction;
-  if (siblingIndex < 0 || siblingIndex >= rules.length)
-    return;
-  const sibling = rules[siblingIndex];
-  if (!sibling)
-    return;
-
-  if (direction < 0)
-    command_list.insertBefore(rule, sibling);
-  else
-    command_list.insertBefore(sibling, rule);
-
-  rule.scrollIntoView({block: "nearest", behavior: "smooth"});
-  schedule_save_state();
 }
 
 function delete_rule(button){
