@@ -222,9 +222,39 @@ body {
   transform: scale(0.92);
 }
 
-.reset-button {
+.control-icon {
   background-color: #fff;
   color: #1f2937;
+}
+
+.field-label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+#original_text {
+  background-color: #fff;
+  color: #1f2937;
+}
+
+#input-area .clear-button {
+  width: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50% !important;
+  background-color: #fff;
+  color: #dc3545;
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+}
+
+#input-area .clear-button:hover,
+#input-area .clear-button:focus {
+  border-color: #dc3545;
 }
 
 #commandList {
@@ -275,57 +305,56 @@ body {
       <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" title="Toggle theme"></button>
     </header>
 
-    <input type="text" class="form-control overflow-auto text-center my-1" readonly id="showcase" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label class="field-label" for="showcase">Tape (updates when running)</label>
+    <input type="text" class="form-control overflow-auto text-center" readonly id="showcase" placeholder="Run the algorithm to see the tape" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <label class="field-label" for="original_text">Input text</label>
     <div class="input-group mb-3 shadow" id="input-area">
-      <div class="input-group-prepend">
-        <a class="btn btn-danger" onclick="clearField()">
+      <input type="text" class="form-control overflow-auto text-center" id="original_text" placeholder="Enter text to process" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button type="button" class="btn clear-button" onclick="clearField()" aria-label="Clear input text" title="Clear input text">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
           <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
           <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
         </svg>
-        </a>
-        
-      </div>
-      <input type="text" class="form-control overflow-auto text-center" id="original_text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      </button>
     </div>
 
     <div class="my-2 mb-3 card shadow">
       <div class="d-flex justify-content-center pb-2 card-body">
       
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-arrow-counterclockwise reset-button shadow rounded-circle mx-2" viewBox="-4 -5 24 24" onclick="reset_page()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-arrow-counterclockwise control-icon shadow rounded-circle mx-2" viewBox="-4 -5 24 24" onclick="reset_page()">
 
       <path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"/>
       <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466z"/>
     </svg>
 
 
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-left shadow rounded-circle mx-2 d-none" id="btn-next-left" viewBox="0 0 16 16">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-left control-icon shadow rounded-circle mx-2 d-none" id="btn-next-left" viewBox="0 0 16 16">
         <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
         <path d="M10.229 5.055a.5.5 0 0 0-.52.038L7 7.028V5.5a.5.5 0 0 0-1 0v5a.5.5 0 0 0 1 0V8.972l2.71 1.935a.5.5 0 0 0 .79-.407v-5a.5.5 0 0 0-.271-.445z"/>
       </svg>
       
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="grey" class="bi bi-stop-circle shadow rounded-circle mx-2" id = "btn-stop" onclick="setTimeout(stopPressed, 90)" viewBox="0 0 16 16">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="grey" class="bi bi-stop-circle control-icon shadow rounded-circle mx-2" id = "btn-stop" onclick="setTimeout(stopPressed, 90)" viewBox="0 0 16 16">
         <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
         <path d="M5 6.5A1.5 1.5 0 0 1 6.5 5h3A1.5 1.5 0 0 1 11 6.5v3A1.5 1.5 0 0 1 9.5 11h-3A1.5 1.5 0 0 1 5 9.5v-3z"/>
       </svg>
 
 
-        <svg xmlns="http://www.w3.org/2000/svg" id = "btn-pause" width="40px" height="40px" fill="currentColor" class="bi bi-pause-circle shadow rounded-circle mx-2 d-none" onclick="setTimeout(pausePressed, 50)" viewBox="0 0 16 16">
+        <svg xmlns="http://www.w3.org/2000/svg" id = "btn-pause" width="40px" height="40px" fill="currentColor" class="bi bi-pause-circle control-icon shadow rounded-circle mx-2 d-none" onclick="setTimeout(pausePressed, 50)" viewBox="0 0 16 16">
         <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
         <path d="M5 6.25a1.25 1.25 0 1 1 2.5 0v3.5a1.25 1.25 0 1 1-2.5 0v-3.5zm3.5 0a1.25 1.25 0 1 1 2.5 0v3.5a1.25 1.25 0 1 1-2.5 0v-3.5z"/>
 
         </svg>
-          <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="green" class="bi bi-play-circle shadow rounded-circle mx-2" id="btn-play" viewBox="0 0 16 16" onclick="setTimeout(playPressed, 90)">
+          <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="green" class="bi bi-play-circle control-icon shadow rounded-circle mx-2" id="btn-play" viewBox="0 0 16 16" onclick="setTimeout(playPressed, 90)">
       <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
       <path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
     </svg>
 
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-right shadow rounded-circle mx-2 d-none" id="btn-next-right" viewBox="0 0 16 16">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-right control-icon shadow rounded-circle mx-2 d-none" id="btn-next-right" viewBox="0 0 16 16">
         <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
         <path d="M6.271 5.055a.5.5 0 0 1 .52.038L9.5 7.028V5.5a.5.5 0 0 1 1 0v5a.5.5 0 0 1-1 0V8.972l-2.71 1.935A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
       </svg>
 
-        <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="orange" class="bi bi-share shadow rounded-circle mx-2" viewBox="-6 -7 30 30" onclick="generate_share()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="orange" class="bi bi-share control-icon shadow rounded-circle mx-2" viewBox="-6 -7 30 30" onclick="generate_share()">
         <path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.499 2.499 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12A2.5 2.5 0 0 1 11 2.5zm-8.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm11 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
       </svg>
 
