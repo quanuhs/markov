@@ -21,18 +21,246 @@
   
 
   <style>
+:root {
+  color-scheme: light;
+  --app-bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --border: #dde4ed;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --accent: #2563eb;
+  --accent-soft: #eaf1ff;
+  --shadow: 0 10px 28px rgba(31, 41, 55, 0.08);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --app-bg: #111827;
+  --surface: #1f2937;
+  --surface-muted: #172033;
+  --border: #374151;
+  --text: #f3f4f6;
+  --muted: #aab2bf;
+  --accent: #60a5fa;
+  --accent-soft: #263a5a;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+body {
+  min-height: 100vh;
+  background: var(--app-bg);
+  color: var(--text);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.app-shell {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 5rem;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.app-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.theme-toggle {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.card,
+.input-group,
+.form-control,
+.form-select {
+  background-color: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.card {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow) !important;
+}
+
+.form-control,
+.form-select {
+  min-height: 44px;
+  text-transform: none;
+  text-align: left;
+  letter-spacing: normal;
+  -webkit-text-size-adjust: 100%;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--surface);
+  color: var(--text);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.18);
+}
+
+.text-muted {
+  color: var(--muted) !important;
+}
+
+.rule-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.65rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.rule-card.sortable-chosen {
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.18);
+}
+
+.rule-card.sortable-ghost {
+  opacity: 0.35;
+}
+
+.rule-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .glyphicon-move {
-  cursor: move;
-  cursor: -webkit-grabbing;
+  width: 36px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+  color: var(--muted);
+  border-radius: 8px;
+}
+
+.glyphicon-move:active {
+  cursor: grabbing;
+}
+
+.rule-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.rule-action {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+
+.rule-action:hover,
+.rule-action:focus {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.delete-rule {
+  color: #dc3545;
+}
+
+.control-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 0.75rem;
+  box-shadow: var(--shadow);
+}
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.icon-button:active {
+  transform: scale(0.92);
+}
+
+#commandList {
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.floating-add {
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.2));
+}
+
+@media (max-width: 575px) {
+  .app-shell {
+    padding-inline: 0.75rem;
+  }
+
+  .rule-row {
+    grid-template-columns: 36px minmax(0, 1fr) 52px minmax(0, 1fr);
+  }
+
+  .rule-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .rule-action {
+    width: 40px;
+  }
 }
 </style>
+
+<script>
+  document.documentElement.dataset.theme =
+    localStorage.getItem("markov-theme") ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
 
 
 </head>
 <body>
 
-  <div class="container mb-5 pt-5">
-    <input type="text" class="form-control overflow-auto text-center my-1" readonly id="showcase">
+  <div class="app-shell">
+    <header class="app-header">
+      <h1 class="app-title">Markov Algorithm</h1>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" title="Toggle theme"></button>
+    </header>
+
+    <input type="text" class="form-control overflow-auto text-center my-1" readonly id="showcase" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
     <div class="input-group mb-3 shadow" id="input-area">
       <div class="input-group-prepend">
         <a class="btn btn-danger" onclick="clearField()">
@@ -43,7 +271,7 @@
         </a>
         
       </div>
-      <input type="text" class="form-control overflow-auto text-center" id="original_text" autocomplete="off">
+      <input type="text" class="form-control overflow-auto text-center" id="original_text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
     </div>
 
     <div class="my-2 mb-3 card shadow">
@@ -95,7 +323,7 @@
       
     </div>
 
-      <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="green" class="add_line bi bi-plus-circle position-fixed fixed-bottom ml-auto mx-2 my-2" viewBox="0 0 16 16" onclick="add_data_line()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="green" class="add_line floating-add bi bi-plus-circle position-fixed fixed-bottom ml-auto mx-2 my-2" viewBox="0 0 16 16" onclick="add_data_line()" role="button" tabindex="0" aria-label="Add condition">
         <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.5 4.5a.5.5 0 0 0-1 0v3h-3a.5.5 0 0 0 0 1h3v3a.5.5 0 0 0 1 0v-3h3a.5.5 0 0 0 0-1h-3v-3z"/>
       </svg>
 
@@ -106,24 +334,24 @@
 
         <button id="add_line" class="add_line btn form-control btn-positive" onclick="add_data_line()">Add condition</button>        
 
-        <div id="commandList" class="col my-2 gap-2" style="max-height: 300px; overflow-y: scroll;">
+        <div id="commandList" class="col my-2 gap-2">
               
-              <div class="col p-2 d-none" id="dataLine">
-                
-                <div class="input-group">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-grip-vertical glyphicon-move align-self-center" viewBox="0 0 16 16">
-                  <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
-                </svg>
-                  <input type="text" class="form-control text-center command-belong" oninput="validate_input(this)">
-                  <div class="input-group-prepend">
-                    <select class="form-select command-belong">
+              <div class="rule-card d-none" id="dataLine">
+                <div class="rule-row">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-grip-vertical glyphicon-move align-self-center" viewBox="0 0 16 16" aria-label="Drag to reorder" role="button">
+                    <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+                  </svg>
+                  <input type="text" class="form-control command-belong" oninput="validate_input(this)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Text to find">
+                  <select class="form-select command-belong" aria-label="Rule type">
                     <option selected value="0">➜</option>
-                    <option value="1" class="text-danger ">▪️➜</option>
+                    <option value="1" class="text-danger">▪️➜</option>
                   </select>
-
+                  <input type="text" class="form-control command-belong" oninput="validate_input(this)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="Replacement text">
+                  <div class="rule-actions">
+                    <button type="button" class="rule-action" onclick="move_rule(this, -1)" aria-label="Move rule up" title="Move up">↑</button>
+                    <button type="button" class="rule-action" onclick="move_rule(this, 1)" aria-label="Move rule down" title="Move down">↓</button>
+                    <button type="button" class="rule-action delete-rule" onclick="delete_rule(this)" aria-label="Delete rule" title="Delete">×</button>
                   </div>
-                  <input type="text" class="form-control text-center command-belong" oninput="validate_input(this)">
-
                 </div>
               </div>
 
@@ -160,6 +388,26 @@ var speed_elem = document.getElementById("speed-limit");
 var speed_limit_text = document.getElementById("speed-limit-text");
 var command_list = document.getElementById("commandList");
 
+var theme_toggle = document.getElementById("theme-toggle");
+
+function update_theme_button(){
+  const isDark = document.documentElement.dataset.theme === "dark";
+  theme_toggle.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+  theme_toggle.title = isDark ? "Switch to light theme" : "Switch to dark theme";
+  theme_toggle.innerHTML = isDark
+    ? '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 0zm0 13.75a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5a.75.75 0 0 1 .75-.75zM16 8a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8zM3 8a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8z"/></svg>'
+    : '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.5 1.1A6 6 0 1 0 14.9 9.5 7 7 0 0 1 6.5 1.1z"/></svg>';
+}
+
+theme_toggle.addEventListener("click", function(){
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = nextTheme;
+  localStorage.setItem("markov-theme", nextTheme);
+  update_theme_button();
+});
+
+update_theme_button();
+
 var data_line = document.getElementById("dataLine");
 var is_loading_state = false;
 var state_save_timer;
@@ -181,8 +429,14 @@ var data_space = Sortable.create(commandList, {
   sort: true,
   animation: 150,
   handle: '.glyphicon-move',
+  touchStartThreshold: 4,
+  delay: 120,
+  delayOnTouchOnly: true,
+  fallbackTolerance: 5,
+  ghostClass: 'sortable-ghost',
+  chosenClass: 'sortable-chosen',
   swapThreshold: 1,
-  removeOnSpill: true,
+  removeOnSpill: false,
 
   onStart: function (evt) {
 		evt.item.classList.add("bg-secondary");
@@ -200,6 +454,37 @@ function validate_input(inp){
   if (inp.value.slice(-1) == "."){
     inp.value = inp.value.slice(0, -1)
   }
+}
+
+function move_rule(button, direction){
+  const rule = button.closest(".command");
+  if (!rule)
+    return;
+
+  const rules = Array.from(command_list.querySelectorAll(".command"));
+  const index = rules.indexOf(rule);
+  const siblingIndex = index + direction;
+  if (siblingIndex < 0 || siblingIndex >= rules.length)
+    return;
+  const sibling = rules[siblingIndex];
+  if (!sibling)
+    return;
+
+  if (direction < 0)
+    command_list.insertBefore(rule, sibling);
+  else
+    command_list.insertBefore(sibling, rule);
+
+  rule.scrollIntoView({block: "nearest", behavior: "smooth"});
+  schedule_save_state();
+}
+
+function delete_rule(button){
+  const rule = button.closest(".command");
+  if (!rule)
+    return;
+  rule.remove();
+  schedule_save_state();
 }
 
 function add_data_line(arr1 = "", opt="0", arr2=""){
