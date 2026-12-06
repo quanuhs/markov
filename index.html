@@ -31,6 +31,8 @@
   --muted: #6b7280;
   --accent: #2563eb;
   --accent-soft: #eaf1ff;
+  --tape-bg: #e5e7eb;
+  --tape-text: #374151;
   --shadow: 0 10px 28px rgba(31, 41, 55, 0.08);
 }
 
@@ -44,6 +46,8 @@ html[data-theme="dark"] {
   --muted: #aab2bf;
   --accent: #60a5fa;
   --accent-soft: #263a5a;
+  --tape-bg: #374151;
+  --tape-text: #e5e7eb;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
 }
 
@@ -138,6 +142,18 @@ body {
 
 .rule-card.sortable-ghost {
   opacity: 0.35;
+}
+
+.rule-card.is-active {
+  border: 2px solid #f97316;
+  background: #fff7ed;
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.28);
+}
+
+html[data-theme="dark"] .rule-card.is-active {
+  border-color: #fb923c;
+  background: #4a2d1f;
+  box-shadow: 0 8px 20px rgba(251, 146, 60, 0.22);
 }
 
 .rule-row {
@@ -240,16 +256,36 @@ body {
   color: #1f2937;
 }
 
+.rule-card .form-control,
+.rule-card .form-select {
+  background-color: #fff;
+  color: #1f2937;
+}
+
+#showcase {
+  min-height: 44px;
+  background-color: var(--tape-bg);
+  color: var(--tape-text);
+  cursor: default;
+  white-space: nowrap;
+}
+
 #input-area .clear-button {
-  width: 44px;
+  width: 48px;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 50% !important;
+  border-left: 0;
+  border-radius: 0 0.375rem 0.375rem 0 !important;
   background-color: #fff;
   color: #dc3545;
   display: grid;
   place-items: center;
-  flex: 0 0 44px;
+  flex: 0 0 48px;
+  margin-left: -1px;
+}
+
+#original_text {
+  border-radius: 0.375rem 0 0 0.375rem;
 }
 
 #input-area .clear-button:hover,
@@ -305,8 +341,10 @@ body {
       <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" title="Toggle theme"></button>
     </header>
 
-    <label class="field-label" for="showcase">Tape (updates when running)</label>
-    <input type="text" class="form-control overflow-auto text-center" readonly id="showcase" placeholder="Run the algorithm to see the tape" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+    <div id="tape-area" class="d-none">
+      <label class="field-label" for="showcase">Tape</label>
+      <output class="form-control overflow-auto text-center" id="showcase" aria-live="polite"></output>
+    </div>
     <label class="field-label" for="original_text">Input text</label>
     <div class="input-group mb-3 shadow" id="input-area">
       <input type="text" class="form-control overflow-auto text-center" id="original_text" placeholder="Enter text to process" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
@@ -527,6 +565,7 @@ function add_data_line(arr1 = "", opt="0", arr2=""){
 }
 
 var paused = false;
+var active_rule = null;
 var btn_pause = document.getElementById("btn-pause");
 var btn_play = document.getElementById("btn-play");
 var btn_stop = document.getElementById("btn-stop");
@@ -542,9 +581,10 @@ var add_lines = document.querySelectorAll(".add_line")
   
 function stopPressed(forced = false){
     play = false;
-  
-    let commands = document.querySelectorAll(".command")
-    commands[current.line_index].classList.remove("border","border-2","border-info", "shadow-lg")
+    if (active_rule){
+      active_rule.classList.remove("is-active");
+      active_rule = null;
+    }
 
     current.line_index = 0;
     current.inside_index = 0;
@@ -575,6 +615,7 @@ function stopPressed(forced = false){
 var showcase = document.getElementById("showcase")
 var original_text = document.getElementById("original_text")
 var input_area = document.getElementById("input-area")
+var tape_area = document.getElementById("tape-area")
 original_text.addEventListener("input", schedule_save_state);
   
 function playPressed(){
@@ -588,10 +629,11 @@ function playPressed(){
   data_space.options.disabled = true
 
   input_area.classList.add("d-none")
+  tape_area.classList.remove("d-none")
   if (paused)
     paused = false
   else{
-    showcase.setAttribute("value", original_text.value)
+    showcase.textContent = original_text.value
   }
 
   add_lines.forEach((line) => {
@@ -616,7 +658,6 @@ function playPressed(){
 
 
 var overloop = 0
-var line_before = 0
 function loopStep() {
   if (!play){
     return false
@@ -624,26 +665,22 @@ function loopStep() {
 
     let commands = document.querySelectorAll(".command")
 
-    commands[line_before].classList.remove("border","border-2","border-info", "shadow-lg")
-    line_before = current.line_index
+    if (active_rule)
+      active_rule.classList.remove("is-active");
     let element = commands[current.line_index]
-    element.classList.add("border","border-2","border-info", "shadow-lg")
-
-
+    element.classList.add("is-active")
+    active_rule = element
 
     let inputs = element.querySelectorAll("input")
     let terminate = element.querySelector("select")
 
-    if (showcase.value.split(inputs[0].value).length - 1 || inputs[0].value == "")      {
+    if (showcase.textContent.split(inputs[0].value).length - 1 || inputs[0].value == "")      {
         overloop = current.line_index
       
         if (inputs[0].value == ""){
-          showcase.setAttribute("value", inputs[1].value + showcase.value)
-          showcase.value = inputs[1].value + showcase.value
+          showcase.textContent = inputs[1].value + showcase.textContent
         }else{
-            let keeper = showcase.value.replace(inputs[0].value, inputs[1].value)
-          showcase.setAttribute("value", keeper)
-            showcase.value = keeper
+            showcase.textContent = showcase.textContent.replace(inputs[0].value, inputs[1].value)
         }
   
         if (terminate.value == "1"){
