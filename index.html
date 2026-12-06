@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <title>Markov Algorithm</title>
+
+  <script>
+    window.markovBasePath = window.location.pathname === "/markov"
+      || window.location.pathname.startsWith("/markov/")
+      ? "/markov/"
+      : "/";
+    const appBase = document.createElement("base");
+    appBase.href = window.markovBasePath;
+    document.head.appendChild(appBase);
+  </script>
+
+  <link rel="stylesheet" href="bootstrap.css">	
+  <script src="sortable.js"></script>
+  
+
+  <style>
+.glyphicon-move {
+  cursor: move;
+  cursor: -webkit-grabbing;
+}
+</style>
+
+
+</head>
+<body>
+
+  <div class="container mb-5 pt-5">
+    <input type="text" class="form-control overflow-auto text-center my-1" readonly id="showcase">
+    <div class="input-group mb-3 shadow" id="input-area">
+      <div class="input-group-prepend">
+        <a class="btn btn-danger" onclick="clearField()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+          <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+          <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+        </svg>
+        </a>
+        
+      </div>
+      <input type="text" class="form-control overflow-auto text-center" id="original_text" autocomplete="off">
+    </div>
+
+    <div class="my-2 mb-3 card shadow">
+      <div class="d-flex justify-content-center pb-2 card-body">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="blue" class="bi bi-arrow-counterclockwise shadow rounded-circle mx-2" viewBox="-4 -5 24 24" onclick="reset_page()">
+
+      <path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"/>
+      <path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466z"/>
+    </svg>
+
+
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-left shadow rounded-circle mx-2 d-none" id="btn-next-left" viewBox="0 0 16 16">
+        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+        <path d="M10.229 5.055a.5.5 0 0 0-.52.038L7 7.028V5.5a.5.5 0 0 0-1 0v5a.5.5 0 0 0 1 0V8.972l2.71 1.935a.5.5 0 0 0 .79-.407v-5a.5.5 0 0 0-.271-.445z"/>
+      </svg>
+      
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="grey" class="bi bi-stop-circle shadow rounded-circle mx-2" id = "btn-stop" onclick="setTimeout(stopPressed, 90)" viewBox="0 0 16 16">
+        <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
+        <path d="M5 6.5A1.5 1.5 0 0 1 6.5 5h3A1.5 1.5 0 0 1 11 6.5v3A1.5 1.5 0 0 1 9.5 11h-3A1.5 1.5 0 0 1 5 9.5v-3z"/>
+      </svg>
+
+
+        <svg xmlns="http://www.w3.org/2000/svg" id = "btn-pause" width="40px" height="40px" fill="currentColor" class="bi bi-pause-circle shadow rounded-circle mx-2 d-none" onclick="setTimeout(pausePressed, 50)" viewBox="0 0 16 16">
+        <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
+        <path d="M5 6.25a1.25 1.25 0 1 1 2.5 0v3.5a1.25 1.25 0 1 1-2.5 0v-3.5zm3.5 0a1.25 1.25 0 1 1 2.5 0v3.5a1.25 1.25 0 1 1-2.5 0v-3.5z"/>
+
+        </svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="green" class="bi bi-play-circle shadow rounded-circle mx-2" id="btn-play" viewBox="0 0 16 16" onclick="setTimeout(playPressed, 90)">
+      <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
+      <path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
+    </svg>
+
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-right shadow rounded-circle mx-2 d-none" id="btn-next-right" viewBox="0 0 16 16">
+        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+        <path d="M6.271 5.055a.5.5 0 0 1 .52.038L9.5 7.028V5.5a.5.5 0 0 1 1 0v5a.5.5 0 0 1-1 0V8.972l-2.71 1.935A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
+      </svg>
+
+        <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="orange" class="bi bi-share shadow rounded-circle mx-2" viewBox="-6 -7 30 30" onclick="generate_share()">
+        <path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.499 2.499 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12A2.5 2.5 0 0 1 11 2.5zm-8.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm11 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
+      </svg>
+
+      </div>
+      <div class="d-flex justify-content-center">
+        <input id="speed-limit" type="range" class="form-control-range slider mx-2"  type="range" min="5" max="500" step="5" value = "250" style="width: 250px;">
+
+        <h6 id="speed-limit-text" class="mx-2" style="width: 30px;">50</h6>
+      </div>
+      
+    </div>
+
+      <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="green" class="add_line bi bi-plus-circle position-fixed fixed-bottom ml-auto mx-2 my-2" viewBox="0 0 16 16" onclick="add_data_line()">
+        <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.5 4.5a.5.5 0 0 0-1 0v3h-3a.5.5 0 0 0 0 1h3v3a.5.5 0 0 0 1 0v-3h3a.5.5 0 0 0 0-1h-3v-3z"/>
+      </svg>
+
+  
+  <!-- Simple List -->
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+
+        <button id="add_line" class="add_line btn form-control btn-positive" onclick="add_data_line()">Add condition</button>        
+
+        <div id="commandList" class="col my-2 gap-2" style="max-height: 300px; overflow-y: scroll;">
+              
+              <div class="col p-2 d-none" id="dataLine">
+                
+                <div class="input-group">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-grip-vertical glyphicon-move align-self-center" viewBox="0 0 16 16">
+                  <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm-3 3a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+                </svg>
+                  <input type="text" class="form-control text-center command-belong" oninput="validate_input(this)">
+                  <div class="input-group-prepend">
+                    <select class="form-select command-belong">
+                    <option selected value="0">➜</option>
+                    <option value="1" class="text-danger ">▪️➜</option>
+                  </select>
+
+                  </div>
+                  <input type="text" class="form-control text-center command-belong" oninput="validate_input(this)">
+
+                </div>
+              </div>
+
+          </div>
+
+        </div>
+      </div>
+
+
+  </div>
+
+
+<h6 class="m-0 text-center" onclick="">Made by Gleb Tambovtsev</h6>
+
+<div class="text-center text-muted">
+<p>inspired by Pavel Plotnikov</p>
+<p class="m-0">The Bonch-Bruevich St. Petersburg State University of Telecommunications</p>
+
+</div>
+
+</body>
+
+<script>
+
+
+var play = false;
+var current = {"line_index": 0, "inside_index": 0, "pointer_index": 0};
+var speed_limits = {"max": 500, "step": 5, "min": 300}
+
+var loop_delay = speed_limits.max/2;
+
+
+var speed_elem = document.getElementById("speed-limit");
+var speed_limit_text = document.getElementById("speed-limit-text");
+var command_list = document.getElementById("commandList");
+
+var data_line = document.getElementById("dataLine");
+var is_loading_state = false;
+var state_save_timer;
+var state_save_version = 0;
+
+
+speed_elem.onchange = function(){
+  speed_limit_text.innerHTML = this.value/speed_limits.step;
+  loop_delay = speed_limits.max - this.value;
+  schedule_save_state();
+}
+speed_elem.addEventListener("input", schedule_save_state);
+command_list.addEventListener("input", schedule_save_state);
+command_list.addEventListener("change", schedule_save_state);
+
+  // Simple list
+var data_space = Sortable.create(commandList, {
+  group: "items",
+  sort: true,
+  animation: 150,
+  handle: '.glyphicon-move',
+  swapThreshold: 1,
+  removeOnSpill: true,
+
+  onStart: function (evt) {
+		evt.item.classList.add("bg-secondary");
+	},
+
+  onEnd: function (evt) {
+		evt.item.classList.remove("bg-secondary");
+    schedule_save_state();
+	}
+
+})
+
+
+function validate_input(inp){
+  if (inp.value.slice(-1) == "."){
+    inp.value = inp.value.slice(0, -1)
+  }
+}
+
+function add_data_line(arr1 = "", opt="0", arr2=""){
+  const cloner = data_line.cloneNode(true);
+  cloner.removeAttribute('id')
+  cloner.classList.remove("d-none")
+  cloner.classList.add("command")
+  
+  var inputs = cloner.querySelectorAll("input")
+  inputs[0].value = arr1;
+  inputs[1].value = arr2;
+  var options = cloner.querySelectorAll("option")
+  if (opt == '1'){
+    options[0].removeAttribute("selected")
+    options[1].setAttribute("selected", true)
+  };
+
+  command_list.append(cloner)
+  cloner.scrollIntoView({block: "center", behavior: "smooth"});
+  schedule_save_state();
+}
+
+var paused = false;
+var btn_pause = document.getElementById("btn-pause");
+var btn_play = document.getElementById("btn-play");
+var btn_stop = document.getElementById("btn-stop");
+
+function pausePressed(){
+  btn_pause.classList.add("d-none")
+  btn_play.classList.remove("d-none")
+  play = false;
+  paused = true;
+}
+
+var add_lines = document.querySelectorAll(".add_line")
+  
+function stopPressed(forced = false){
+    play = false;
+  
+    let commands = document.querySelectorAll(".command")
+    commands[current.line_index].classList.remove("border","border-2","border-info", "shadow-lg")
+
+    current.line_index = 0;
+    current.inside_index = 0;
+
+    input_area.classList.remove("d-none")
+  
+     add_lines.forEach((line) => {
+        line.classList.remove("d-none")
+      })
+  
+    data_space.options.disabled = false
+    btn_pause.classList.add("d-none")
+    btn_play.classList.remove("d-none")
+    btn_stop.setAttribute("fill", "grey")
+      
+
+    let command_belong = document.querySelectorAll(".command-belong")
+
+    command_belong.forEach((belong) => {
+        belong.removeAttribute("disabled")
+      })
+    
+    if (forced){
+      setTimeout(function() { alert("😸 complete!") }, 52);
+    }
+}
+
+var showcase = document.getElementById("showcase")
+var original_text = document.getElementById("original_text")
+var input_area = document.getElementById("input-area")
+original_text.addEventListener("input", schedule_save_state);
+  
+function playPressed(){
+  let commands = document.querySelectorAll(".command")
+  
+  if (commands.length == 0){
+        alert("You have to add at least one condition!")
+	return;
+  }
+
+  data_space.options.disabled = true
+
+  input_area.classList.add("d-none")
+  if (paused)
+    paused = false
+  else{
+    showcase.setAttribute("value", original_text.value)
+  }
+
+  add_lines.forEach((line) => {
+      line.classList.add("d-none")
+  })
+
+
+  btn_play.classList.add("d-none")
+  btn_pause.classList.remove("d-none")
+  btn_stop.setAttribute("fill", "red")
+
+  let command_belong = document.querySelectorAll(".command-belong")
+
+  
+   command_belong.forEach((belong) => {
+       belong.setAttribute("disabled", "disabled")
+    })
+  
+  play = true;
+  loop();
+}
+
+
+var overloop = 0
+var line_before = 0
+function loopStep() {
+  if (!play){
+    return false
+  }
+
+    let commands = document.querySelectorAll(".command")
+
+    commands[line_before].classList.remove("border","border-2","border-info", "shadow-lg")
+    line_before = current.line_index
+    let element = commands[current.line_index]
+    element.classList.add("border","border-2","border-info", "shadow-lg")
+
+
+
+    let inputs = element.querySelectorAll("input")
+    let terminate = element.querySelector("select")
+
+    if (showcase.value.split(inputs[0].value).length - 1 || inputs[0].value == "")      {
+        overloop = current.line_index
+      
+        if (inputs[0].value == ""){
+          showcase.setAttribute("value", inputs[1].value + showcase.value)
+          showcase.value = inputs[1].value + showcase.value
+        }else{
+            let keeper = showcase.value.replace(inputs[0].value, inputs[1].value)
+          showcase.setAttribute("value", keeper)
+            showcase.value = keeper
+        }
+  
+        if (terminate.value == "1"){
+          stopPressed(true)
+          return
+        }else{
+          current.line_index = 0;
+        }
+      
+    }else{
+
+      current.line_index = (current.line_index + 1) % (commands.length);
+  
+      if (overloop == current.line_index){
+        stopPressed(true)
+        return
+      }
+    
+    }
+}
+
+
+function clearField(){
+  original_text.value = "";
+  schedule_save_state();
+}
+
+
+var current_delay = 0;
+
+function loop() {
+    if (!play){
+      
+      current_delay = 0;
+      return;
+    }
+
+
+    current_delay += 1;
+
+    if (current_delay >= loop_delay){
+      current_delay = 0;
+      loopStep()
+    }
+
+    setTimeout(function() { loop(); }, 0.5);
+      
+
+}
+
+var sep_inp_sign = ".#."
+var sep_text_sign = ".%."
+const default_speed = 250;
+
+function encode_base64_url(bytes){
+  const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join("");
+  return window.btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function decode_base64_url(value){
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+  const binary = window.atob(padded);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+async function transform_bytes(bytes, Stream, format){
+  const stream = new Blob([bytes]).stream().pipeThrough(new Stream(format));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function encode_saved_state(state){
+  const bytes = new TextEncoder().encode(JSON.stringify(state));
+  if (typeof CompressionStream === "undefined")
+    return `~j${encode_base64_url(bytes)}`;
+
+  const compressed = await transform_bytes(bytes, CompressionStream, "deflate");
+  return `~z${encode_base64_url(compressed)}`;
+}
+
+async function decode_saved_state(value){
+  if (value.startsWith("~z")){
+    if (typeof DecompressionStream === "undefined")
+      throw new Error("This browser cannot decompress saved Markov links.");
+    const compressed = decode_base64_url(value.slice(2));
+    const bytes = await transform_bytes(compressed, DecompressionStream, "deflate");
+    return JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+  }
+
+  if (value.startsWith("~j")){
+    const bytes = decode_base64_url(value.slice(2));
+    return JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(bytes));
+  }
+
+  if (value.startsWith("share/")){
+    const lines = window.atob(value.slice("share/".length)).split(sep_text_sign);
+    return {
+      version: 1,
+      text: "",
+      speed: default_speed,
+      rules: lines.filter(Boolean).map(line => {
+        const [find, terminate, replace] = line.split(sep_inp_sign);
+        return {find, terminate, replace};
+      })
+    };
+  }
+
+  throw new Error("Unrecognized saved Markov link.");
+}
+
+function get_saved_path(){
+  const pathname = window.location.pathname;
+  if (pathname === "/markov")
+    return "";
+  if (pathname.startsWith(window.markovBasePath))
+    return pathname.slice(window.markovBasePath.length);
+  return pathname.replace(/^\/+/, "");
+}
+
+function collect_saved_state(){
+  const rules = Array.from(document.querySelectorAll(".command"), element => {
+    const inputs = element.querySelectorAll("input");
+    return {
+      find: inputs[0].value,
+      terminate: element.querySelector("select").value,
+      replace: inputs[1].value
+    };
+  });
+
+  return {
+    version: 1,
+    text: original_text.value,
+    speed: Number(speed_elem.value),
+    rules
+  };
+}
+
+function is_valid_saved_state(state){
+  return state
+    && state.version === 1
+    && typeof state.text === "string"
+    && Number.isFinite(state.speed)
+    && state.speed >= Number(speed_elem.min)
+    && state.speed <= Number(speed_elem.max)
+    && (state.speed - Number(speed_elem.min)) % Number(speed_elem.step) === 0
+    && Array.isArray(state.rules)
+    && state.rules.every(rule => rule
+      && typeof rule.find === "string"
+      && typeof rule.replace === "string"
+      && (rule.terminate === "0" || rule.terminate === "1"));
+}
+
+async function save_state_to_url(){
+  const version = ++state_save_version;
+  const state = collect_saved_state();
+  const hasSavedWork = state.text !== ""
+    || state.rules.length > 0
+    || state.speed !== default_speed;
+
+  if (!hasSavedWork){
+    window.history.replaceState(null, "", window.markovBasePath);
+    return;
+  }
+
+  const encoded = await encode_saved_state(state);
+  if (version === state_save_version)
+    window.history.replaceState(null, "", `${window.markovBasePath}${encoded}`);
+}
+
+function schedule_save_state(){
+  if (is_loading_state)
+    return;
+  window.clearTimeout(state_save_timer);
+  state_save_timer = window.setTimeout(() => {
+    save_state_to_url().catch(error => {
+      console.error("Could not save Markov state to the URL.", error);
+    });
+  }, 150);
+}
+
+async function generate_share(){
+  try{
+    window.clearTimeout(state_save_timer);
+    await save_state_to_url();
+    if (confirm("😎 Your link is ready. Would you like to copy it?")){
+      const el = document.createElement("textarea");
+      el.value = window.location.href;
+      el.setAttribute("readonly", "");
+      el.style.position = "absolute";
+      el.style.left = "-9999px";
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+    }
+  }catch(error){
+    console.error("Could not create a shareable Markov link.", error);
+    alert("😥 An error occurred while creating the link.");
+  }
+}
+
+function reset_page(){
+  if (confirm("🤔 Clear and reload page?"))
+    window.location.assign(window.markovBasePath);
+}
+
+async function load_saved_state(){
+  const savedPath = get_saved_path();
+  if (!savedPath)
+    return;
+
+  try{
+    const state = await decode_saved_state(savedPath);
+    if (!is_valid_saved_state(state))
+      throw new Error("Saved Markov state has an invalid format.");
+
+    is_loading_state = true;
+    original_text.value = state.text;
+    speed_elem.value = String(state.speed);
+    speed_limit_text.textContent = String(state.speed / speed_limits.step);
+    loop_delay = speed_limits.max - state.speed;
+    state.rules.forEach(rule => add_data_line(rule.find, rule.terminate, rule.replace));
+    if (state.rules.length > 0)
+      document.getElementById("input-area").scrollIntoView({block: "center", behavior: "smooth"});
+  }catch(error){
+    console.error("Could not load Markov state from the URL.", error);
+  }finally{
+    is_loading_state = false;
+  }
+}
+
+load_saved_state();
+
+
+</script>
+
+
+</html>
