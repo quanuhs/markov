@@ -300,7 +300,7 @@ html[data-theme="dark"] .rule-card.is-active {
 }
 
 #commandList {
-  max-height: 420px;
+  max-height: calc(100vh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -474,6 +474,17 @@ var speed_elem = document.getElementById("speed-limit");
 var speed_limit_text = document.getElementById("speed-limit-text");
 var command_list = document.getElementById("commandList");
 
+function update_command_list_height(){
+  const rect = command_list.getBoundingClientRect();
+  const visibleTop = Math.max(0, rect.top);
+  const availableHeight = Math.max(0, window.innerHeight - visibleTop - 16);
+  command_list.style.maxHeight = `${availableHeight}px`;
+}
+
+window.addEventListener("resize", update_command_list_height);
+window.addEventListener("scroll", update_command_list_height, {passive: true});
+update_command_list_height();
+
 var theme_toggle = document.getElementById("theme-toggle");
 
 function update_theme_button(){
@@ -530,6 +541,10 @@ var data_space = Sortable.create(commandList, {
 
   onEnd: function (evt) {
 		evt.item.classList.remove("bg-secondary");
+    if (evt.item === active_rule){
+      const rules = Array.from(document.querySelectorAll(".command"));
+      set_active_rule(rules.indexOf(evt.item));
+    }
     schedule_save_state();
 	}
 
@@ -546,11 +561,13 @@ function delete_rule(button){
   const rule = button.closest(".command");
   if (!rule)
     return;
+  if (active_rule === rule)
+    set_active_rule(null);
   rule.remove();
   schedule_save_state();
 }
 
-function add_data_line(arr1 = "", opt="0", arr2=""){
+function add_data_line(arr1 = "", opt="0", arr2="", scrollToNewRule=true){
   const cloner = data_line.cloneNode(true);
   cloner.removeAttribute('id')
   cloner.classList.remove("d-none")
@@ -565,8 +582,14 @@ function add_data_line(arr1 = "", opt="0", arr2=""){
     options[1].setAttribute("selected", true)
   };
 
-  command_list.append(cloner)
-  cloner.scrollIntoView({block: "center", behavior: "smooth"});
+  if (active_rule && active_rule.isConnected)
+    active_rule.after(cloner)
+  else
+    command_list.append(cloner)
+
+  if (scrollToNewRule)
+    cloner.scrollIntoView({block: "nearest", behavior: "smooth"});
+  update_command_list_height();
   schedule_save_state();
 }
 
@@ -597,6 +620,14 @@ function set_active_rule(index){
   if (active_rule)
     active_rule.classList.add("is-active");
 }
+
+command_list.addEventListener("click", function(event){
+  const rule = event.target.closest(".command");
+  if (!rule)
+    return;
+  const rules = Array.from(document.querySelectorAll(".command"));
+  set_active_rule(rules.indexOf(rule));
+});
 
 function set_simulation_ui(is_simulating){
   input_area.classList.toggle("d-none", is_simulating);
@@ -975,7 +1006,7 @@ async function load_saved_state(){
     speed_elem.value = String(state.speed);
     speed_limit_text.textContent = String(state.speed / speed_limits.step);
     loop_delay = speed_limits.max - state.speed;
-    state.rules.forEach(rule => add_data_line(rule.find, rule.terminate, rule.replace));
+    state.rules.forEach(rule => add_data_line(rule.find, rule.terminate, rule.replace, false));
     if (state.rules.length > 0)
       document.getElementById("input-area").scrollIntoView({block: "center", behavior: "smooth"});
   }catch(error){
