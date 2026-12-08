@@ -53,6 +53,8 @@ html[data-theme="dark"] {
 
 body {
   min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--app-bg);
   color: var(--text);
   transition: background-color 180ms ease, color 180ms ease;
@@ -60,8 +62,10 @@ body {
 
 .app-shell {
   max-width: 760px;
+  height: 100vh;
+  overflow: hidden;
   margin: 0 auto;
-  padding: 1.25rem 1rem 5rem;
+  padding: 1.25rem 1rem 0;
 }
 
 .app-header {
@@ -310,6 +314,7 @@ html[data-theme="dark"] .rule-card.is-active {
 #ruleTextArea {
   min-height: 180px;
   max-height: calc(100vh - 16px);
+  height: 180px;
   resize: vertical;
   font-family: monospace;
   white-space: pre;
@@ -362,7 +367,7 @@ html[data-theme="dark"] .rule-card.is-active {
       <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme" title="Toggle theme"></button>
     </header>
 
-    <div id="tape-area" class="d-none">
+    <div id="tape-area">
       <label class="field-label" for="showcase">Tape</label>
       <output class="form-control overflow-auto text-center" id="showcase" aria-live="polite"></output>
     </div>
@@ -430,7 +435,7 @@ html[data-theme="dark"] .rule-card.is-active {
       
     </div>
 
-      <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="green" class="add_line floating-add bi bi-plus-circle position-fixed fixed-bottom ml-auto mx-2 my-2" viewBox="0 0 16 16" onclick="add_data_line()" role="button" tabindex="0" aria-label="Add condition">
+      <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" fill="green" class="add_line floating-add bi bi-plus-circle position-fixed fixed-bottom ml-auto mx-2 my-2" viewBox="0 0 16 16" onclick="add_data_line()" role="button" tabindex="0" aria-label="Добавить правило">
         <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.5 4.5a.5.5 0 0 0-1 0v3h-3a.5.5 0 0 0 0 1h3v3a.5.5 0 0 0 1 0v-3h3a.5.5 0 0 0 0-1h-3v-3z"/>
       </svg>
 
@@ -440,7 +445,7 @@ html[data-theme="dark"] .rule-card.is-active {
       <div class="card-body">
 
         <button id="rule-mode-toggle" type="button" class="rule-mode-toggle btn form-control" onclick="toggle_rule_mode()">Текстовая запись</button>
-        <button id="add_line" class="add_line btn form-control btn-positive" onclick="add_data_line()">Add condition</button>
+        <button id="add_line" class="add_line btn form-control btn-positive" onclick="add_data_line()">Добавить</button>
 
         <div id="commandList" class="col my-2 gap-2">
               
@@ -469,13 +474,6 @@ html[data-theme="dark"] .rule-card.is-active {
 
 
   </div>
-
-
-<div class="text-center text-muted">
-<p class="m-0">The Bonch-Bruevich St. Petersburg State University of Telecommunications</p>
-
-</div>
-
 </body>
 
 <script>
@@ -495,10 +493,13 @@ var rule_mode_toggle = document.getElementById("rule-mode-toggle");
 var rule_text_mode = false;
 
 function update_command_list_height(){
-  const rect = command_list.getBoundingClientRect();
+  const heightSource = rule_text_mode ? rule_text_area : command_list;
+  const rect = heightSource.getBoundingClientRect();
   const visibleTop = Math.max(0, rect.top);
   const availableHeight = Math.max(0, window.innerHeight - visibleTop - 16);
   command_list.style.maxHeight = `${availableHeight}px`;
+  rule_text_area.style.height = `${availableHeight}px`;
+  rule_text_area.style.maxHeight = `${availableHeight}px`;
 }
 
 window.addEventListener("resize", update_command_list_height);
@@ -701,7 +702,6 @@ command_list.addEventListener("click", function(event){
 
 function set_simulation_ui(is_simulating){
   input_area.classList.toggle("d-none", is_simulating);
-  tape_area.classList.toggle("d-none", !is_simulating);
   add_lines.forEach(line => line.classList.toggle("d-none", is_simulating || rule_text_mode));
   rule_mode_toggle.disabled = is_simulating;
   rule_text_area.disabled = is_simulating;
@@ -726,7 +726,6 @@ function pausePressed(){
 var add_lines = document.querySelectorAll(".add_line")
   
 function stopPressed(forced = false){
-    const hadSimulation = simulation_started;
     play = false;
     if (loop_timer !== null){
       window.clearTimeout(loop_timer);
@@ -737,7 +736,7 @@ function stopPressed(forced = false){
     completed = false;
     set_active_rule(null);
     set_simulation_ui(false);
-    tape_area.classList.toggle("d-none", !hadSimulation);
+    showcase.textContent = "";
     btn_pause.classList.add("d-none")
     btn_play.classList.remove("d-none")
     btn_stop.setAttribute("fill", "grey")
@@ -756,7 +755,6 @@ function resetSimulationForInputChange(){
   completed = false;
   set_active_rule(null);
   showcase.textContent = "";
-  tape_area.classList.add("d-none");
   btn_stop.setAttribute("fill", "grey");
   update_step_buttons();
 }
@@ -804,7 +802,6 @@ function finishSimulation(){
   btn_play.classList.remove("d-none");
   btn_stop.setAttribute("fill", "grey");
   set_simulation_ui(false);
-  tape_area.classList.remove("d-none");
   set_active_rule(null);
   setTimeout(function() { alert("😸 complete!") }, 52);
 }
