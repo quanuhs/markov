@@ -307,6 +307,21 @@ html[data-theme="dark"] .rule-card.is-active {
   scrollbar-width: thin;
 }
 
+#ruleTextArea {
+  min-height: 180px;
+  max-height: calc(100vh - 16px);
+  resize: vertical;
+  font-family: monospace;
+  white-space: pre;
+  overflow-y: auto;
+}
+
+.rule-mode-toggle {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
 .floating-add {
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.2));
 }
@@ -424,7 +439,8 @@ html[data-theme="dark"] .rule-card.is-active {
     <div class="card shadow-sm mb-3">
       <div class="card-body">
 
-        <button id="add_line" class="add_line btn form-control btn-positive" onclick="add_data_line()">Add condition</button>        
+        <button id="rule-mode-toggle" type="button" class="rule-mode-toggle btn form-control" onclick="toggle_rule_mode()">Текстовая запись</button>
+        <button id="add_line" class="add_line btn form-control btn-positive" onclick="add_data_line()">Add condition</button>
 
         <div id="commandList" class="col my-2 gap-2">
               
@@ -446,6 +462,7 @@ html[data-theme="dark"] .rule-card.is-active {
               </div>
 
           </div>
+        <textarea id="ruleTextArea" class="form-control d-none mt-2" aria-label="Правила построчно" placeholder="find > replace&#10;find !> replace"></textarea>
 
         </div>
       </div>
@@ -473,6 +490,9 @@ var loop_delay = speed_limits.max - 250;
 var speed_elem = document.getElementById("speed-limit");
 var speed_limit_text = document.getElementById("speed-limit-text");
 var command_list = document.getElementById("commandList");
+var rule_text_area = document.getElementById("ruleTextArea");
+var rule_mode_toggle = document.getElementById("rule-mode-toggle");
+var rule_text_mode = false;
 
 function update_command_list_height(){
   const rect = command_list.getBoundingClientRect();
@@ -484,6 +504,55 @@ function update_command_list_height(){
 window.addEventListener("resize", update_command_list_height);
 window.addEventListener("scroll", update_command_list_height, {passive: true});
 update_command_list_height();
+
+function parse_rule_text(text){
+  return text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const stopIndex = line.indexOf("!>");
+    const arrowIndex = line.indexOf(">");
+    let index = stopIndex >= 0 ? stopIndex : arrowIndex;
+    let terminate = stopIndex >= 0 ? "1" : "0";
+
+    if (index < 0)
+      return null;
+    if (stopIndex >= 0 && arrowIndex === stopIndex + 1)
+      index = stopIndex;
+
+    return {
+      find: line.slice(0, index).trim(),
+      terminate,
+      replace: line.slice(index + (terminate === "1" ? 2 : 1)).trim()
+    };
+  }).filter(Boolean);
+}
+
+function rules_to_text(){
+  return Array.from(document.querySelectorAll(".command"), element => {
+    const inputs = element.querySelectorAll("input");
+    const arrow = element.querySelector("select").value === "1" ? "!>" : ">";
+    return `${inputs[0].value} ${arrow} ${inputs[1].value}`;
+  }).join("\n");
+}
+
+function toggle_rule_mode(){
+  if (rule_text_mode){
+    const rules = parse_rule_text(rule_text_area.value);
+    set_active_rule(null);
+    Array.from(document.querySelectorAll(".command")).forEach(rule => rule.remove());
+    rules.forEach(rule => add_data_line(rule.find, rule.terminate, rule.replace, false));
+    rule_text_mode = false;
+  }else{
+    rule_text_area.value = rules_to_text();
+    rule_text_mode = true;
+  }
+
+  command_list.classList.toggle("d-none", rule_text_mode);
+  rule_text_area.classList.toggle("d-none", !rule_text_mode);
+  document.getElementById("add_line").classList.toggle("d-none", rule_text_mode);
+  document.querySelector(".floating-add").classList.toggle("d-none", rule_text_mode);
+  rule_mode_toggle.textContent = rule_text_mode ? "Табличная запись" : "Текстовая запись";
+  update_command_list_height();
+  schedule_save_state();
+}
 
 var theme_toggle = document.getElementById("theme-toggle");
 
@@ -519,6 +588,7 @@ speed_elem.onchange = function(){
 speed_elem.addEventListener("input", schedule_save_state);
 command_list.addEventListener("input", schedule_save_state);
 command_list.addEventListener("change", schedule_save_state);
+rule_text_area.addEventListener("input", schedule_save_state);
 
   // Simple list
 var data_space = Sortable.create(commandList, {
@@ -632,7 +702,9 @@ command_list.addEventListener("click", function(event){
 function set_simulation_ui(is_simulating){
   input_area.classList.toggle("d-none", is_simulating);
   tape_area.classList.toggle("d-none", !is_simulating);
-  add_lines.forEach(line => line.classList.toggle("d-none", is_simulating));
+  add_lines.forEach(line => line.classList.toggle("d-none", is_simulating || rule_text_mode));
+  rule_mode_toggle.disabled = is_simulating;
+  rule_text_area.disabled = is_simulating;
   data_space.options.disabled = is_simulating;
   document.querySelectorAll(".command-belong").forEach(element => {
     element.disabled = is_simulating;
@@ -905,14 +977,16 @@ function get_saved_path(){
 }
 
 function collect_saved_state(){
-  const rules = Array.from(document.querySelectorAll(".command"), element => {
-    const inputs = element.querySelectorAll("input");
-    return {
-      find: inputs[0].value,
-      terminate: element.querySelector("select").value,
-      replace: inputs[1].value
-    };
-  });
+  const rules = rule_text_mode
+    ? parse_rule_text(rule_text_area.value)
+    : Array.from(document.querySelectorAll(".command"), element => {
+        const inputs = element.querySelectorAll("input");
+        return {
+          find: inputs[0].value,
+          terminate: element.querySelector("select").value,
+          replace: inputs[1].value
+        };
+      });
 
   return {
     version: 1,
