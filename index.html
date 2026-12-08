@@ -239,6 +239,11 @@ html[data-theme="dark"] .rule-card.is-active {
   transform: scale(0.92);
 }
 
+.icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .control-icon {
   background-color: #fff;
   color: #1f2937;
@@ -367,10 +372,12 @@ html[data-theme="dark"] .rule-card.is-active {
     </svg>
 
 
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-left control-icon shadow rounded-circle mx-2 d-none" id="btn-next-left" viewBox="0 0 16 16">
+      <button type="button" class="icon-button control-icon shadow rounded-circle mx-2" id="btn-step-back" aria-label="Step back" title="Step back" onclick="stepBackPressed()" disabled>
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
         <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
         <path d="M10.229 5.055a.5.5 0 0 0-.52.038L7 7.028V5.5a.5.5 0 0 0-1 0v5a.5.5 0 0 0 1 0V8.972l2.71 1.935a.5.5 0 0 0 .79-.407v-5a.5.5 0 0 0-.271-.445z"/>
       </svg>
+      </button>
       
       <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="grey" class="bi bi-stop-circle control-icon shadow rounded-circle mx-2" id = "btn-stop" onclick="setTimeout(stopPressed, 90)" viewBox="0 0 16 16">
         <!-- <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/> -->
@@ -388,10 +395,12 @@ html[data-theme="dark"] .rule-card.is-active {
       <path d="M6.271 5.055a.5.5 0 0 1 .52.038l3.5 2.5a.5.5 0 0 1 0 .814l-3.5 2.5A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
     </svg>
 
-      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-caret-right control-icon shadow rounded-circle mx-2 d-none" id="btn-next-right" viewBox="0 0 16 16">
+      <button type="button" class="icon-button control-icon shadow rounded-circle mx-2" id="btn-step-forward" aria-label="Step forward" title="Step forward" onclick="stepForwardPressed()">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
         <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
         <path d="M6.271 5.055a.5.5 0 0 1 .52.038L9.5 7.028V5.5a.5.5 0 0 1 1 0v5a.5.5 0 0 1-1 0V8.972l-2.71 1.935A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
       </svg>
+      </button>
 
         <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="orange" class="bi bi-share control-icon shadow rounded-circle mx-2" viewBox="-6 -7 30 30" onclick="generate_share()">
         <path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.499 2.499 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12A2.5 2.5 0 0 1 11 2.5zm-8.5 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm11 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
@@ -456,10 +465,9 @@ html[data-theme="dark"] .rule-card.is-active {
 
 
 var play = false;
-var current = {"line_index": 0, "inside_index": 0, "pointer_index": 0};
-var speed_limits = {"max": 500, "step": 5, "min": 300}
+var speed_limits = {"max": 500, "step": 5, "min": 5}
 
-var loop_delay = speed_limits.max/2;
+var loop_delay = speed_limits.max - 250;
 
 
 var speed_elem = document.getElementById("speed-limit");
@@ -562,49 +570,74 @@ function add_data_line(arr1 = "", opt="0", arr2=""){
   schedule_save_state();
 }
 
-var paused = false;
 var active_rule = null;
+var active_rule_index = null;
+var step_history = [];
+var step_history_limit = 1000;
+var simulation_started = false;
+var completed = false;
 var btn_pause = document.getElementById("btn-pause");
 var btn_play = document.getElementById("btn-play");
 var btn_stop = document.getElementById("btn-stop");
+var btn_step_back = document.getElementById("btn-step-back");
+var btn_step_forward = document.getElementById("btn-step-forward");
+
+function update_step_buttons(){
+  btn_step_back.disabled = play || step_history.length === 0;
+  btn_step_forward.disabled = play || completed;
+}
+
+function set_active_rule(index){
+  if (active_rule)
+    active_rule.classList.remove("is-active");
+  active_rule_index = index;
+  active_rule = index === null
+    ? null
+    : document.querySelectorAll(".command")[index] || null;
+  if (active_rule)
+    active_rule.classList.add("is-active");
+}
+
+function set_simulation_ui(is_simulating){
+  input_area.classList.toggle("d-none", is_simulating);
+  tape_area.classList.toggle("d-none", !is_simulating);
+  add_lines.forEach(line => line.classList.toggle("d-none", is_simulating));
+  data_space.options.disabled = is_simulating;
+  document.querySelectorAll(".command-belong").forEach(element => {
+    element.disabled = is_simulating;
+  });
+  update_step_buttons();
+}
 
 function pausePressed(){
+  play = false;
+  if (loop_timer !== null){
+    window.clearTimeout(loop_timer);
+    loop_timer = null;
+  }
   btn_pause.classList.add("d-none")
   btn_play.classList.remove("d-none")
-  play = false;
-  paused = true;
+  update_step_buttons();
 }
 
 var add_lines = document.querySelectorAll(".add_line")
   
 function stopPressed(forced = false){
+    const hadSimulation = simulation_started;
     play = false;
-    if (active_rule){
-      active_rule.classList.remove("is-active");
-      active_rule = null;
+    if (loop_timer !== null){
+      window.clearTimeout(loop_timer);
+      loop_timer = null;
     }
-
-    current.line_index = 0;
-    current.inside_index = 0;
-
-    input_area.classList.remove("d-none")
-  
-     add_lines.forEach((line) => {
-        line.classList.remove("d-none")
-      })
-  
-    data_space.options.disabled = false
+    step_history = [];
+    simulation_started = false;
+    completed = false;
+    set_active_rule(null);
+    set_simulation_ui(false);
+    tape_area.classList.toggle("d-none", !hadSimulation);
     btn_pause.classList.add("d-none")
     btn_play.classList.remove("d-none")
     btn_stop.setAttribute("fill", "grey")
-      
-
-    let command_belong = document.querySelectorAll(".command-belong")
-
-    command_belong.forEach((belong) => {
-        belong.removeAttribute("disabled")
-      })
-    
     if (forced){
       setTimeout(function() { alert("😸 complete!") }, 52);
     }
@@ -617,87 +650,118 @@ var tape_area = document.getElementById("tape-area")
 original_text.addEventListener("input", schedule_save_state);
   
 function playPressed(){
-  let commands = document.querySelectorAll(".command")
+  const commands = document.querySelectorAll(".command")
   
   if (commands.length == 0){
-        alert("You have to add at least one condition!")
-	return;
+    alert("You have to add at least one condition!");
+    return;
   }
 
-  data_space.options.disabled = true
-
-  input_area.classList.add("d-none")
-  tape_area.classList.remove("d-none")
-  if (paused)
-    paused = false
-  else{
+  if (!simulation_started || completed){
     showcase.textContent = original_text.value
+    step_history = [];
+    completed = false;
+    simulation_started = true;
+    set_active_rule(null);
   }
-
-  add_lines.forEach((line) => {
-      line.classList.add("d-none")
-  })
-
-
+  set_simulation_ui(true);
   btn_play.classList.add("d-none")
   btn_pause.classList.remove("d-none")
   btn_stop.setAttribute("fill", "red")
-
-  let command_belong = document.querySelectorAll(".command-belong")
-
-  
-   command_belong.forEach((belong) => {
-       belong.setAttribute("disabled", "disabled")
-    })
-  
   play = true;
+  update_step_buttons();
   loop();
 }
 
 
-var overloop = 0
-function loopStep() {
-  if (!play){
-    return false
+function finishSimulation(){
+  play = false;
+  completed = true;
+  if (loop_timer !== null){
+    window.clearTimeout(loop_timer);
+    loop_timer = null;
+  }
+  btn_pause.classList.add("d-none");
+  btn_play.classList.remove("d-none");
+  btn_stop.setAttribute("fill", "grey");
+  set_simulation_ui(false);
+  tape_area.classList.remove("d-none");
+  set_active_rule(null);
+  setTimeout(function() { alert("😸 complete!") }, 52);
+}
+
+function loopStep(){
+  const commands = document.querySelectorAll(".command");
+  for (let index = 0; index < commands.length; index++){
+    const element = commands[index];
+    const inputs = element.querySelectorAll("input");
+    const find = inputs[0].value;
+    if (find !== "" && !showcase.textContent.includes(find))
+      continue;
+
+    const previousText = showcase.textContent;
+    const replacement = inputs[1].value;
+    step_history.push({
+      index: find === "" ? 0 : previousText.indexOf(find),
+      find,
+      replacement,
+      active_rule_index
+    });
+    if (step_history.length > step_history_limit)
+      step_history.shift();
+    showcase.textContent = find === ""
+      ? replacement + previousText
+      : previousText.replace(find, replacement);
+    set_active_rule(index);
+    update_step_buttons();
+
+    if (element.querySelector("select").value === "1")
+      finishSimulation();
+    return true;
   }
 
-    let commands = document.querySelectorAll(".command")
+  finishSimulation();
+  return false;
+}
 
-    if (active_rule)
-      active_rule.classList.remove("is-active");
-    let element = commands[current.line_index]
-    element.classList.add("is-active")
-    active_rule = element
+function start_manual_simulation(){
+  if (simulation_started && !completed)
+    return;
+  showcase.textContent = original_text.value;
+  step_history = [];
+  completed = false;
+  simulation_started = true;
+  set_active_rule(null);
+  set_simulation_ui(true);
+  btn_stop.setAttribute("fill", "red");
+}
 
-    let inputs = element.querySelectorAll("input")
-    let terminate = element.querySelector("select")
+function stepForwardPressed(){
+  if (play || completed)
+    return;
+  if (document.querySelectorAll(".command").length === 0){
+    alert("You have to add at least one condition!");
+    return;
+  }
+  start_manual_simulation();
+  loopStep();
+}
 
-    if (showcase.textContent.split(inputs[0].value).length - 1 || inputs[0].value == "")      {
-        overloop = current.line_index
-      
-        if (inputs[0].value == ""){
-          showcase.textContent = inputs[1].value + showcase.textContent
-        }else{
-            showcase.textContent = showcase.textContent.replace(inputs[0].value, inputs[1].value)
-        }
-  
-        if (terminate.value == "1"){
-          stopPressed(true)
-          return
-        }else{
-          current.line_index = 0;
-        }
-      
-    }else{
-
-      current.line_index = (current.line_index + 1) % (commands.length);
-  
-      if (overloop == current.line_index){
-        stopPressed(true)
-        return
-      }
-    
-    }
+function stepBackPressed(){
+  if (play || step_history.length === 0)
+    return;
+  const previous = step_history.pop();
+  showcase.textContent = showcase.textContent.slice(0, previous.index)
+    + previous.find
+    + showcase.textContent.slice(previous.index + previous.replacement.length);
+  completed = false;
+  simulation_started = true;
+  set_active_rule(previous.active_rule_index);
+  set_simulation_ui(true);
+  btn_stop.setAttribute("fill", "red");
+  btn_play.classList.remove("d-none");
+  btn_pause.classList.add("d-none");
+  update_step_buttons();
 }
 
 
@@ -707,26 +771,18 @@ function clearField(){
 }
 
 
-var current_delay = 0;
-
+var loop_timer = null;
 function loop() {
-    if (!play){
-      
-      current_delay = 0;
+  if (!play)
+    return;
+  loop_timer = window.setTimeout(function(){
+    loop_timer = null;
+    if (!play)
       return;
-    }
-
-
-    current_delay += 1;
-
-    if (current_delay >= loop_delay){
-      current_delay = 0;
-      loopStep()
-    }
-
-    setTimeout(function() { loop(); }, 0.5);
-      
-
+    loopStep();
+    if (play)
+      loop();
+  }, Math.max(1, loop_delay));
 }
 
 var sep_inp_sign = ".#."
