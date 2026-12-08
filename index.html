@@ -647,7 +647,23 @@ var showcase = document.getElementById("showcase")
 var original_text = document.getElementById("original_text")
 var input_area = document.getElementById("input-area")
 var tape_area = document.getElementById("tape-area")
-original_text.addEventListener("input", schedule_save_state);
+function resetSimulationForInputChange(){
+  step_history = [];
+  simulation_started = false;
+  completed = false;
+  set_active_rule(null);
+  showcase.textContent = "";
+  tape_area.classList.add("d-none");
+  btn_stop.setAttribute("fill", "grey");
+  update_step_buttons();
+}
+
+function originalTextChanged(){
+  resetSimulationForInputChange();
+  schedule_save_state();
+}
+
+original_text.addEventListener("input", originalTextChanged);
   
 function playPressed(){
   const commands = document.querySelectorAll(".command")
@@ -767,7 +783,7 @@ function stepBackPressed(){
 
 function clearField(){
   original_text.value = "";
-  schedule_save_state();
+  originalTextChanged();
 }
 
 
