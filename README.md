@@ -2,7 +2,7 @@
 
 A browser-based Markov algorithm editor and simulator.
 
-Use **Step forward** and **Step back** to apply or undo one rewrite at a time (up to the latest 1,000 rewrites), or use **Play** to run automatically. The speed slider controls the delay between automatic steps.
+Use **Step forward** and **Step back** to apply or undo one rewrite at a time, or use **Play** to run automatically. The step slider jumps to a particular rewrite, and **-10**/**+10** move in batches. **Estimate steps** runs the algorithm separately to count rewrites, but stops after 10 seconds if it has not finished. Seeking replays from the input instead of retaining every tape state; only the latest 1,000 undo operations are kept in memory. The speed slider controls the delay between automatic steps.
 
 Use the lightning button (**Run without animation**) to apply rules as fast as possible and show the tape when the algorithm finishes. The **Stop** button remains available during long calculations.
 

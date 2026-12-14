@@ -335,9 +335,39 @@ html[data-theme="dark"] .rule-card.is-active {
   row-gap: 0.25rem;
 }
 
+.step-navigation {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 1rem 0.75rem;
+}
+
+.step-navigation input {
+  min-width: 0;
+}
+
+.step-navigation-status {
+  grid-column: 1 / -1;
+  min-height: 1.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 @media (max-width: 575px) {
   .app-shell {
     padding-inline: 0.75rem;
+  }
+
+  .step-navigation {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+
+  #estimate-steps {
+    grid-column: 1 / -1;
   }
 
   .rule-row {
@@ -442,6 +472,14 @@ html[data-theme="dark"] .rule-card.is-active {
 
         <h6 id="speed-limit-text" class="mx-2" style="width: 30px;">50</h6>
       </div>
+      <div class="step-navigation" aria-label="Step navigation">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="step-back-10" onclick="moveSteps(-10)" aria-label="Go back 10 steps">-10</button>
+        <span id="step-counter" aria-live="polite">0 / ?</span>
+        <input id="step-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Select simulation step" disabled>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="step-forward-10" onclick="moveSteps(10)" aria-label="Go forward 10 steps">+10</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="estimate-steps" onclick="estimateStepsPressed()">Estimate steps</button>
+        <div id="step-navigation-status" class="step-navigation-status" role="status"></div>
+      </div>
       
     </div>
 
@@ -497,6 +535,12 @@ var loop_delay = speed_limits.max - 250;
 
 var speed_elem = document.getElementById("speed-limit");
 var speed_limit_text = document.getElementById("speed-limit-text");
+var step_slider = document.getElementById("step-slider");
+var step_counter = document.getElementById("step-counter");
+var step_navigation_status = document.getElementById("step-navigation-status");
+var step_back_10 = document.getElementById("step-back-10");
+var step_forward_10 = document.getElementById("step-forward-10");
+var estimate_steps_button = document.getElementById("estimate-steps");
 var command_list = document.getElementById("commandList");
 var rule_text_area = document.getElementById("ruleTextArea");
 var rule_mode_toggle = document.getElementById("rule-mode-toggle");
@@ -597,9 +641,9 @@ speed_elem.onchange = function(){
   schedule_save_state();
 }
 speed_elem.addEventListener("input", schedule_save_state);
-command_list.addEventListener("input", schedule_save_state);
-command_list.addEventListener("change", schedule_save_state);
-rule_text_area.addEventListener("input", schedule_save_state);
+command_list.addEventListener("input", rulesChanged);
+command_list.addEventListener("change", rulesChanged);
+rule_text_area.addEventListener("input", rulesChanged);
 
   // Simple list
 var data_space = Sortable.create(commandList, {
@@ -626,6 +670,7 @@ var data_space = Sortable.create(commandList, {
       const rules = Array.from(document.querySelectorAll(".command"));
       set_active_rule(rules.indexOf(evt.item));
     }
+    resetSimulationForInputChange();
     schedule_save_state();
 	}
 
@@ -645,6 +690,7 @@ function delete_rule(button){
   if (active_rule === rule)
     set_active_rule(null);
   rule.remove();
+  resetSimulationForInputChange();
   schedule_save_state();
 }
 
@@ -671,6 +717,7 @@ function add_data_line(arr1 = "", opt="0", arr2="", scrollToNewRule=true){
   if (scrollToNewRule)
     cloner.scrollIntoView({block: "nearest", behavior: "smooth"});
   update_command_list_height();
+  resetSimulationForInputChange();
   schedule_save_state();
 }
 
@@ -678,6 +725,16 @@ var active_rule = null;
 var active_rule_index = null;
 var step_history = [];
 var step_history_limit = 1000;
+var simulation_step = 0;
+var available_steps = 0;
+var estimated_total_steps = null;
+var estimate_worker = null;
+var estimate_worker_url = null;
+var estimate_timeout = null;
+var estimate_busy = false;
+var estimate_generation = 0;
+var seek_generation = 0;
+var is_seeking = false;
 var simulation_started = false;
 var completed = false;
 var fast_run_mode = false;
@@ -693,8 +750,53 @@ var btn_step_forward = document.getElementById("btn-step-forward");
 var btn_fast_run = document.getElementById("btn-fast-run");
 
 function update_step_buttons(){
-  btn_step_back.disabled = play || step_history.length === 0;
-  btn_step_forward.disabled = play || completed;
+  const unavailable = play || estimate_busy || is_seeking;
+  btn_step_back.disabled = unavailable || simulation_step === 0;
+  btn_step_forward.disabled = unavailable || completed;
+  step_back_10.disabled = unavailable || simulation_step === 0;
+  step_forward_10.disabled = unavailable || completed;
+  estimate_steps_button.disabled = play || is_seeking;
+  const maxStep = Math.max(available_steps, simulation_step);
+  step_slider.max = String(maxStep);
+  if (!is_seeking)
+    step_slider.value = String(simulation_step);
+  step_slider.disabled = play || estimate_busy || maxStep === 0;
+  step_counter.textContent = `${simulation_step} / ${estimated_total_steps === null ? "?" : estimated_total_steps}`;
+}
+
+function get_simulation_rules(){
+  return Array.from(document.querySelectorAll(".command"), element => {
+    const inputs = element.querySelectorAll("input");
+    return {
+      element,
+      find: inputs[0].value,
+      replacement: inputs[1].value,
+      terminate: element.querySelector("select").value === "1"
+    };
+  });
+}
+
+function apply_next_step(tape, rules, previousRuleIndex){
+  for (let index = 0; index < rules.length; index++){
+    const rule = rules[index];
+    const matchIndex = rule.find === "" ? 0 : tape.indexOf(rule.find);
+    if (matchIndex < 0)
+      continue;
+
+    return {
+      tape: tape.slice(0, matchIndex) + rule.replacement + tape.slice(matchIndex + rule.find.length),
+      ruleIndex: index,
+      terminate: rule.terminate,
+      transition: {
+        index: matchIndex,
+        find: rule.find,
+        replacement: rule.replacement,
+        active_rule_index: previousRuleIndex
+      }
+    };
+  }
+
+  return null;
 }
 
 function set_active_rule(index){
@@ -743,12 +845,18 @@ function pausePressed(){
 var add_lines = document.querySelectorAll(".add_line")
   
 function stopPressed(forced = false){
+    cancelStepEstimate(false);
+    seek_generation++;
+    is_seeking = false;
     play = false;
     if (loop_timer !== null){
       window.clearTimeout(loop_timer);
       loop_timer = null;
     }
     step_history = [];
+    simulation_step = 0;
+    available_steps = 0;
+    estimated_total_steps = null;
     simulation_started = false;
     completed = false;
     set_active_rule(null);
@@ -758,6 +866,7 @@ function stopPressed(forced = false){
     fast_history = [];
     fast_history_start = 0;
     fast_history_length = 0;
+    step_navigation_status.textContent = "";
     btn_pause.classList.add("d-none")
     btn_play.classList.remove("d-none")
     btn_stop.setAttribute("fill", "grey")
@@ -771,11 +880,18 @@ var original_text = document.getElementById("original_text")
 var input_area = document.getElementById("input-area")
 var tape_area = document.getElementById("tape-area")
 function resetSimulationForInputChange(){
+  cancelStepEstimate(false);
+  seek_generation++;
+  is_seeking = false;
   step_history = [];
+  simulation_step = 0;
+  available_steps = 0;
+  estimated_total_steps = null;
   simulation_started = false;
   completed = false;
   set_active_rule(null);
   showcase.textContent = "";
+  step_navigation_status.textContent = "";
   btn_stop.setAttribute("fill", "grey");
   update_step_buttons();
 }
@@ -785,10 +901,169 @@ function originalTextChanged(){
   schedule_save_state();
 }
 
+function rulesChanged(){
+  resetSimulationForInputChange();
+  schedule_save_state();
+}
+
 original_text.addEventListener("input", originalTextChanged);
+
+function runStepEstimateWorker(){
+  self.onmessage = function(event){
+    let tape = event.data.tape;
+    let count = 0;
+    let lastProgressAt = performance.now();
+    const rules = event.data.rules;
+
+    while (true){
+      let applied = false;
+      for (let index = 0; index < rules.length; index++){
+        const rule = rules[index];
+        const matchIndex = rule.find === "" ? 0 : tape.indexOf(rule.find);
+        if (matchIndex < 0)
+          continue;
+
+        tape = tape.slice(0, matchIndex) + rule.replacement + tape.slice(matchIndex + rule.find.length);
+        count++;
+        if (count % 1000 === 0 && performance.now() - lastProgressAt >= 100){
+          self.postMessage({type: "progress", count});
+          lastProgressAt = performance.now();
+        }
+        if (rule.terminate){
+          self.postMessage({type: "done", count});
+          return;
+        }
+        applied = true;
+        break;
+      }
+
+      if (!applied){
+        self.postMessage({type: "done", count});
+        return;
+      }
+    }
+  };
+}
+
+var estimate_progress = 0;
+
+function releaseEstimateWorker(){
+  if (estimate_timeout !== null){
+    clearTimeout(estimate_timeout);
+    estimate_timeout = null;
+  }
+  if (estimate_worker){
+    estimate_worker.terminate();
+    estimate_worker = null;
+  }
+  if (estimate_worker_url){
+    URL.revokeObjectURL(estimate_worker_url);
+    estimate_worker_url = null;
+  }
+}
+
+function finishStepEstimate(status, total = null){
+  releaseEstimateWorker();
+  estimate_busy = false;
+  if (total !== null){
+    estimated_total_steps = total;
+    available_steps = Math.max(available_steps, total);
+  }
+  step_navigation_status.textContent = status;
+  estimate_steps_button.textContent = "Estimate steps";
+  set_simulation_ui(simulation_started && !completed);
+  btn_stop.setAttribute("fill", simulation_started && !completed ? "red" : "grey");
+  update_step_buttons();
+}
+
+function cancelStepEstimate(restoreUi = true){
+  if (!estimate_busy)
+    return;
+  estimate_generation++;
+  releaseEstimateWorker();
+  estimate_busy = false;
+  available_steps = Math.max(available_steps, estimate_progress);
+  step_navigation_status.textContent = `Estimation canceled; at least ${estimate_progress} steps reached.`;
+  estimate_steps_button.textContent = "Estimate steps";
+  if (restoreUi){
+    set_simulation_ui(simulation_started && !completed);
+    btn_stop.setAttribute("fill", simulation_started && !completed ? "red" : "grey");
+    update_step_buttons();
+  }
+}
+
+function estimateStepsPressed(){
+  if (estimate_busy){
+    cancelStepEstimate();
+    return;
+  }
+  if (play || is_seeking)
+    return;
+
+  const rules = get_simulation_rules().map(rule => ({
+    find: rule.find,
+    replacement: rule.replacement,
+    terminate: rule.terminate
+  }));
+  if (rules.length === 0){
+    alert("You have to add at least one condition!");
+    return;
+  }
+
+  estimate_busy = true;
+  estimate_progress = 0;
+  estimated_total_steps = null;
+  step_navigation_status.textContent = "Estimating…";
+  estimate_steps_button.textContent = "Cancel estimate";
+  set_simulation_ui(true);
+  btn_stop.setAttribute("fill", "red");
+  update_step_buttons();
+
+  const generation = ++estimate_generation;
+  try{
+    const source = `(${runStepEstimateWorker.toString()})()`;
+    estimate_worker_url = URL.createObjectURL(new Blob([source], {type: "text/javascript"}));
+    estimate_worker = new Worker(estimate_worker_url);
+    estimate_worker.onmessage = function(event){
+      if (generation !== estimate_generation || !estimate_busy)
+        return;
+      if (event.data.type === "progress"){
+        estimate_progress = event.data.count;
+        step_navigation_status.textContent = `Estimating… ${estimate_progress} steps`;
+        return;
+      }
+      if (event.data.type === "done"){
+        estimate_progress = event.data.count;
+        finishStepEstimate(`Estimated ${event.data.count} steps.`, event.data.count);
+      }
+    };
+    estimate_worker.onerror = function(event){
+      if (generation !== estimate_generation || !estimate_busy)
+        return;
+      console.error("Could not estimate the number of Markov steps.", event.message || event);
+      finishStepEstimate("Step estimation failed; you can still run the algorithm.");
+    };
+    estimate_timeout = window.setTimeout(function(){
+      if (generation !== estimate_generation || !estimate_busy)
+        return;
+      releaseEstimateWorker();
+      estimate_busy = false;
+      available_steps = Math.max(available_steps, estimate_progress);
+      step_navigation_status.textContent = `At least ${estimate_progress} steps; estimate stopped after 10 seconds.`;
+      estimate_steps_button.textContent = "Estimate steps";
+      set_simulation_ui(simulation_started && !completed);
+      btn_stop.setAttribute("fill", simulation_started && !completed ? "red" : "grey");
+      update_step_buttons();
+    }, 10000);
+    estimate_worker.postMessage({tape: original_text.value, rules});
+  }catch(error){
+    console.error("Could not start step estimation.", error);
+    finishStepEstimate("Step estimation is unavailable in this browser.");
+  }
+}
   
 function playPressed(){
-  if (fast_run_mode)
+  if (fast_run_mode || estimate_busy || is_seeking)
     return;
   const commands = document.querySelectorAll(".command")
   
@@ -800,6 +1075,8 @@ function playPressed(){
   if (!simulation_started || completed){
     showcase.textContent = original_text.value
     step_history = [];
+    simulation_step = 0;
+    available_steps = Math.max(available_steps, estimated_total_steps || 0);
     completed = false;
     simulation_started = true;
     set_active_rule(null);
@@ -817,6 +1094,9 @@ function playPressed(){
 function finishSimulation(announce = true){
   play = false;
   completed = true;
+  if (estimated_total_steps === null)
+    estimated_total_steps = simulation_step;
+  available_steps = Math.max(available_steps, simulation_step);
   if (fast_run_mode)
     restoreFastHistory();
   fast_run_mode = false;
@@ -829,6 +1109,8 @@ function finishSimulation(announce = true){
   btn_stop.setAttribute("fill", "grey");
   set_simulation_ui(false);
   set_active_rule(null);
+  step_navigation_status.textContent = `Step ${simulation_step} of ${estimated_total_steps}.`;
+  update_step_buttons();
   if (announce)
     setTimeout(function() { alert("😸 complete!") }, 52);
 }
@@ -860,7 +1142,7 @@ function restoreFastHistory(){
 }
 
 function fastRunPressed(){
-  if (play || fast_run_mode)
+  if (play || fast_run_mode || estimate_busy || is_seeking)
     return;
 
   const commands = Array.from(document.querySelectorAll(".command"), element => {
@@ -880,6 +1162,8 @@ function fastRunPressed(){
   if (!simulation_started || completed){
     showcase.textContent = original_text.value;
     step_history = [];
+    simulation_step = 0;
+    available_steps = Math.max(available_steps, estimated_total_steps || 0);
     completed = false;
     simulation_started = true;
     set_active_rule(null);
@@ -921,6 +1205,8 @@ function runFastChunk(commands){
         + fast_tape.slice(matchIndex + command.find.length);
       active_rule_index = index;
       steps++;
+      simulation_step++;
+      available_steps = Math.max(available_steps, simulation_step);
       applied = true;
 
       if (command.terminate){
@@ -939,6 +1225,7 @@ function runFastChunk(commands){
     }
   }
 
+  update_step_buttons();
   if (play && fast_run_mode){
     loop_timer = window.setTimeout(function(){
       loop_timer = null;
@@ -947,38 +1234,29 @@ function runFastChunk(commands){
   }
 }
 
-function loopStep(){
-  const commands = document.querySelectorAll(".command");
-  for (let index = 0; index < commands.length; index++){
-    const element = commands[index];
-    const inputs = element.querySelectorAll("input");
-    const find = inputs[0].value;
-    if (find !== "" && !showcase.textContent.includes(find))
-      continue;
-
-    const previousText = showcase.textContent;
-    const replacement = inputs[1].value;
-    step_history.push({
-      index: find === "" ? 0 : previousText.indexOf(find),
-      find,
-      replacement,
-      active_rule_index
-    });
-    if (step_history.length > step_history_limit)
-      step_history.shift();
-    showcase.textContent = find === ""
-      ? replacement + previousText
-      : previousText.replace(find, replacement);
-    set_active_rule(index);
-    update_step_buttons();
-
-    if (element.querySelector("select").value === "1")
-      finishSimulation();
-    return true;
+function loopStep(announce = true){
+  const next = apply_next_step(showcase.textContent, get_simulation_rules(), active_rule_index);
+  if (!next){
+    finishSimulation(announce);
+    return false;
   }
 
-  finishSimulation();
-  return false;
+  step_history.push(next.transition);
+  if (step_history.length > step_history_limit)
+    step_history.shift();
+  showcase.textContent = next.tape;
+  simulation_step++;
+  available_steps = Math.max(available_steps, simulation_step);
+  set_active_rule(next.ruleIndex);
+  update_step_buttons();
+
+  if (next.terminate)
+    finishSimulation(announce);
+  else if (estimated_total_steps !== null && simulation_step >= estimated_total_steps)
+    finishSimulation(false);
+  else if (!play)
+    step_navigation_status.textContent = `Step ${simulation_step} of ${estimated_total_steps === null ? "at least " + available_steps : estimated_total_steps}.`;
+  return true;
 }
 
 function start_manual_simulation(){
@@ -986,6 +1264,8 @@ function start_manual_simulation(){
     return;
   showcase.textContent = original_text.value;
   step_history = [];
+  simulation_step = 0;
+  available_steps = Math.max(available_steps, estimated_total_steps || 0);
   completed = false;
   simulation_started = true;
   set_active_rule(null);
@@ -994,7 +1274,7 @@ function start_manual_simulation(){
 }
 
 function stepForwardPressed(){
-  if (play || completed)
+  if (play || completed || estimate_busy || is_seeking)
     return;
   if (document.querySelectorAll(".command").length === 0){
     alert("You have to add at least one condition!");
@@ -1005,12 +1285,17 @@ function stepForwardPressed(){
 }
 
 function stepBackPressed(){
-  if (play || step_history.length === 0)
+  if (play || estimate_busy || is_seeking || simulation_step === 0)
     return;
+  if (step_history.length === 0){
+    seekToStep(simulation_step - 1);
+    return;
+  }
   const previous = step_history.pop();
   showcase.textContent = showcase.textContent.slice(0, previous.index)
     + previous.find
     + showcase.textContent.slice(previous.index + previous.replacement.length);
+  simulation_step--;
   completed = false;
   simulation_started = true;
   set_active_rule(previous.active_rule_index);
@@ -1018,9 +1303,114 @@ function stepBackPressed(){
   btn_stop.setAttribute("fill", "red");
   btn_play.classList.remove("d-none");
   btn_pause.classList.add("d-none");
+  step_navigation_status.textContent = `Step ${simulation_step} of ${estimated_total_steps === null ? "at least " + available_steps : estimated_total_steps}.`;
   update_step_buttons();
 }
 
+function moveSteps(amount){
+  if (play || estimate_busy || is_seeking)
+    return;
+  if (amount < 0){
+    const stepsBack = Math.min(-amount, simulation_step);
+    if (stepsBack <= step_history.length){
+      for (let index = 0; index < stepsBack; index++)
+        stepBackPressed();
+      return;
+    }
+    seekToStep(simulation_step - stepsBack);
+    return;
+  }
+
+  if (document.querySelectorAll(".command").length === 0){
+    alert("You have to add at least one condition!");
+    return;
+  }
+  const stepsForward = estimated_total_steps === null
+    ? amount
+    : Math.min(amount, estimated_total_steps - simulation_step);
+  if (stepsForward <= 0)
+    return;
+
+  start_manual_simulation();
+  for (let index = 0; index < stepsForward && !completed; index++)
+    loopStep(false);
+  step_navigation_status.textContent = `Step ${simulation_step} of ${estimated_total_steps === null ? "at least " + available_steps : estimated_total_steps}.`;
+}
+
+function seekToStep(target){
+  if (play || estimate_busy)
+    return;
+  const maxStep = Math.max(available_steps, simulation_step);
+  const requestedStep = Math.max(0, Math.min(maxStep, Math.floor(target)));
+  if (!is_seeking && requestedStep === simulation_step)
+    return;
+
+  const generation = ++seek_generation;
+  const rules = get_simulation_rules();
+  is_seeking = true;
+  set_simulation_ui(true);
+  step_navigation_status.textContent = `Seeking to step ${requestedStep}…`;
+  update_step_buttons();
+
+  let tape = original_text.value;
+  let count = 0;
+  let previousRuleIndex = null;
+  let history = [];
+  let reachedEnd = false;
+
+  function runSeekChunk(){
+    if (generation !== seek_generation)
+      return;
+    const deadline = performance.now() + 8;
+    while (count < requestedStep && performance.now() < deadline){
+      const next = apply_next_step(tape, rules, previousRuleIndex);
+      if (!next){
+        reachedEnd = true;
+        break;
+      }
+
+      tape = next.tape;
+      previousRuleIndex = next.ruleIndex;
+      history.push(next.transition);
+      if (history.length > step_history_limit)
+        history.shift();
+      count++;
+      if (next.terminate){
+        reachedEnd = true;
+        break;
+      }
+    }
+
+    if (count < requestedStep && !reachedEnd){
+      step_navigation_status.textContent = `Seeking… ${count} / ${requestedStep}`;
+      window.setTimeout(runSeekChunk, 0);
+      return;
+    }
+
+    if (reachedEnd){
+      estimated_total_steps = count;
+      available_steps = count;
+    }
+    simulation_step = count;
+    available_steps = Math.max(available_steps, count);
+    step_history = history;
+    simulation_started = count > 0;
+    completed = reachedEnd || (estimated_total_steps !== null && count === estimated_total_steps);
+    showcase.textContent = tape;
+    set_active_rule(completed ? null : previousRuleIndex);
+    is_seeking = false;
+    step_navigation_status.textContent = `Step ${simulation_step} of ${estimated_total_steps === null ? "at least " + available_steps : estimated_total_steps}.`;
+    set_simulation_ui(simulation_started && !completed);
+    btn_stop.setAttribute("fill", simulation_started && !completed ? "red" : "grey");
+    update_step_buttons();
+  }
+
+  runSeekChunk();
+}
+
+step_slider.addEventListener("input", function(){
+  seekToStep(Number(step_slider.value));
+});
 
 function clearField(){
   original_text.value = "";
