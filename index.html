@@ -331,6 +331,10 @@ html[data-theme="dark"] .rule-card.is-active {
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.2));
 }
 
+#simulation-controls {
+  row-gap: 0.25rem;
+}
+
 @media (max-width: 575px) {
   .app-shell {
     padding-inline: 0.75rem;
@@ -383,7 +387,7 @@ html[data-theme="dark"] .rule-card.is-active {
     </div>
 
     <div class="my-2 mb-3 card shadow">
-      <div class="d-flex justify-content-center pb-2 card-body">
+      <div id="simulation-controls" class="d-flex flex-wrap justify-content-center pb-2 card-body">
       
       <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="currentColor" class="bi bi-arrow-counterclockwise control-icon shadow rounded-circle mx-2" viewBox="-4 -5 24 24" onclick="reset_page()">
 
@@ -420,6 +424,12 @@ html[data-theme="dark"] .rule-card.is-active {
         <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
         <path d="M6.271 5.055a.5.5 0 0 1 .52.038L9.5 7.028V5.5a.5.5 0 0 1 1 0v5a.5.5 0 0 1-1 0V8.972l-2.71 1.935A.5.5 0 0 1 6 10.5v-5a.5.5 0 0 1 .271-.445z"/>
       </svg>
+      </button>
+
+      <button type="button" class="icon-button control-icon shadow rounded-circle mx-2" id="btn-fast-run" aria-label="Run without animation" title="Run without animation" onclick="fastRunPressed()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="32px" height="32px" fill="orange" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M11 1 3 9h4l-1 6 7-9H9l2-5z"/>
+        </svg>
       </button>
 
         <svg xmlns="http://www.w3.org/2000/svg" width="40px" height="40px" fill="orange" class="bi bi-share control-icon shadow rounded-circle mx-2" viewBox="-6 -7 30 30" onclick="generate_share()">
@@ -670,11 +680,17 @@ var step_history = [];
 var step_history_limit = 1000;
 var simulation_started = false;
 var completed = false;
+var fast_run_mode = false;
+var fast_tape = "";
+var fast_history = [];
+var fast_history_start = 0;
+var fast_history_length = 0;
 var btn_pause = document.getElementById("btn-pause");
 var btn_play = document.getElementById("btn-play");
 var btn_stop = document.getElementById("btn-stop");
 var btn_step_back = document.getElementById("btn-step-back");
 var btn_step_forward = document.getElementById("btn-step-forward");
+var btn_fast_run = document.getElementById("btn-fast-run");
 
 function update_step_buttons(){
   btn_step_back.disabled = play || step_history.length === 0;
@@ -705,6 +721,7 @@ function set_simulation_ui(is_simulating){
   add_lines.forEach(line => line.classList.toggle("d-none", is_simulating || rule_text_mode));
   rule_mode_toggle.disabled = is_simulating;
   rule_text_area.disabled = is_simulating;
+  btn_fast_run.disabled = is_simulating;
   data_space.options.disabled = is_simulating;
   document.querySelectorAll(".command-belong").forEach(element => {
     element.disabled = is_simulating;
@@ -736,7 +753,11 @@ function stopPressed(forced = false){
     completed = false;
     set_active_rule(null);
     set_simulation_ui(false);
-    showcase.textContent = "";
+    showcase.textContent = fast_run_mode ? fast_tape : "";
+    fast_run_mode = false;
+    fast_history = [];
+    fast_history_start = 0;
+    fast_history_length = 0;
     btn_pause.classList.add("d-none")
     btn_play.classList.remove("d-none")
     btn_stop.setAttribute("fill", "grey")
@@ -767,6 +788,8 @@ function originalTextChanged(){
 original_text.addEventListener("input", originalTextChanged);
   
 function playPressed(){
+  if (fast_run_mode)
+    return;
   const commands = document.querySelectorAll(".command")
   
   if (commands.length == 0){
@@ -791,9 +814,12 @@ function playPressed(){
 }
 
 
-function finishSimulation(){
+function finishSimulation(announce = true){
   play = false;
   completed = true;
+  if (fast_run_mode)
+    restoreFastHistory();
+  fast_run_mode = false;
   if (loop_timer !== null){
     window.clearTimeout(loop_timer);
     loop_timer = null;
@@ -803,7 +829,122 @@ function finishSimulation(){
   btn_stop.setAttribute("fill", "grey");
   set_simulation_ui(false);
   set_active_rule(null);
-  setTimeout(function() { alert("😸 complete!") }, 52);
+  if (announce)
+    setTimeout(function() { alert("😸 complete!") }, 52);
+}
+
+function startFastHistory(){
+  fast_history = step_history.slice();
+  fast_history_start = 0;
+  fast_history_length = fast_history.length;
+  step_history = [];
+}
+
+function recordFastStep(step){
+  if (fast_history_length < step_history_limit){
+    fast_history[(fast_history_start + fast_history_length) % step_history_limit] = step;
+    fast_history_length++;
+  }else{
+    fast_history[fast_history_start] = step;
+    fast_history_start = (fast_history_start + 1) % step_history_limit;
+  }
+}
+
+function restoreFastHistory(){
+  step_history = Array.from({length: fast_history_length}, (_, index) =>
+    fast_history[(fast_history_start + index) % step_history_limit]
+  );
+  fast_history = [];
+  fast_history_start = 0;
+  fast_history_length = 0;
+}
+
+function fastRunPressed(){
+  if (play || fast_run_mode)
+    return;
+
+  const commands = Array.from(document.querySelectorAll(".command"), element => {
+    const inputs = element.querySelectorAll("input");
+    return {
+      element,
+      find: inputs[0].value,
+      replacement: inputs[1].value,
+      terminate: element.querySelector("select").value === "1"
+    };
+  });
+
+  if (commands.length === 0){
+    alert("You have to add at least one condition!");
+    return;
+  }
+  if (!simulation_started || completed){
+    showcase.textContent = original_text.value;
+    step_history = [];
+    completed = false;
+    simulation_started = true;
+    set_active_rule(null);
+  }
+
+  fast_tape = showcase.textContent;
+  startFastHistory();
+  fast_run_mode = true;
+  set_simulation_ui(true);
+  btn_play.classList.add("d-none");
+  btn_pause.classList.add("d-none");
+  btn_stop.setAttribute("fill", "red");
+  play = true;
+  update_step_buttons();
+  runFastChunk(commands);
+}
+
+function runFastChunk(commands){
+  const deadline = performance.now() + 8;
+  let steps = 0;
+
+  while (play && fast_run_mode && steps < 10000 && performance.now() < deadline){
+    let applied = false;
+
+    for (let index = 0; index < commands.length; index++){
+      const command = commands[index];
+      const matchIndex = command.find === "" ? 0 : fast_tape.indexOf(command.find);
+      if (matchIndex < 0)
+        continue;
+
+      recordFastStep({
+        index: matchIndex,
+        find: command.find,
+        replacement: command.replacement,
+        active_rule_index
+      });
+      fast_tape = fast_tape.slice(0, matchIndex)
+        + command.replacement
+        + fast_tape.slice(matchIndex + command.find.length);
+      active_rule_index = index;
+      steps++;
+      applied = true;
+
+      if (command.terminate){
+        showcase.textContent = fast_tape;
+        set_active_rule(index);
+        finishSimulation(false);
+        return;
+      }
+      break;
+    }
+
+    if (!applied){
+      showcase.textContent = fast_tape;
+      finishSimulation(false);
+      return;
+    }
+  }
+
+  if (play && fast_run_mode){
+    loop_timer = window.setTimeout(function(){
+      loop_timer = null;
+      runFastChunk(commands);
+    }, 0);
+  }
 }
 
 function loopStep(){
